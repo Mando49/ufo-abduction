@@ -200,3 +200,5 @@ Some worlds now use a "real look" instead of the neon night style: one strong su
 🦍 **New yetis:** the Antarctica yetis are a new detailed, animated model (by Out of Tokens Studio). They idle, walk, gallop on all fours, turn and do a real throwing move when they hurl a snowball at you, and roar when you beam them up.
 
 🏙️ **City details:** New York now has wooden water towers, machinery and satellite dishes on its rooftops, glowing subway entrances and bus shelters along the avenues, and two tower cranes with blinking red lights. Las Vegas gets two tower cranes, bus shelters on the Strip and rooftop machinery. (Midnight City kit by Out of Tokens Studio; the game's own people, cows and cars are kept.)
+
+🌃 **New York at night:** sharper lit windows that switch on and off as people come and go, dark glass that catches the dusk sky, glowing shop fronts, floodlit tops on some of the tall towers and blinking red aircraft lights. The streets glow orange under the lamps and the avenues have lane lines. Rooftops are gravel, Central Park has real-looking grass, the river ripples and glints, and the sky has a cratered moon and more stars.
