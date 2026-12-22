@@ -3036,13 +3036,15 @@ beginTown('egypt');
     const mast=new THREE.Mesh(new THREE.CylinderGeometry(0.15,0.15,14,6),lam(0x4a3a2a));mast.position.y=8;g.add(mast);
     const sh=new THREE.Shape();sh.moveTo(0,0);sh.lineTo(0,12);sh.lineTo(8,1);sh.lineTo(0,0);const sail=new THREE.Mesh(new THREE.ShapeGeometry(sh),new THREE.MeshLambertMaterial({color:0xf8f4e8,side:THREE.DoubleSide,emissive:0x2a2a20}));sail.position.set(0,2.5,-3);sail.rotation.y=PI/2;g.add(sail);
     g.userData.emoji='🛶';g.userData.pts=90;g.userData.heat=0.2;root.add(g);useModel('nileboat',g);const T={type:'critter',mesh:g,still:true,spawn:T=>{T.mesh.visible=true;T.state='ground';resetRot(T.mesh);}};T.state='ground';targets.push(T);
-    boats.push({g,T,z:rand(-600,600),sp:rand(6,12)*(i%2?1:-1),x:NX+rand(-22,22)});}
+    boats.push({g,T,z:rand(-600,600),sp:rand(6,12)*(i%2?1:-1),x:NX+(i%2?12:-12)+rand(-3,3)});} // boats heading north keep to one side of the river and boats heading south to the other
   // distant Cairo: minarets & domes on the horizon
   for(let i=0;i<26;i++){const a=rand(-0.5,0.9),r=rand(800,930),x=Math.cos(a)*r,z=Math.sin(a)*r;const h=rand(20,70);box(root,rand(16,34),h,rand(16,34),pick([0xc8b08a,0xb89a70,0xd8c09a]),x,h/2,z);
     if(i%3===0){const mn=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.6,h+40,8),lam(0xe8d8b8));mn.position.set(x+10,(h+40)/2,z);root.add(mn);glowSprite(0x7affc0,x+10,h+42,z,8,0.8);}
     if(i%4===1){const dm=new THREE.Mesh(new THREE.SphereGeometry(10,16,8,0,2*PI,0,PI/2),lam(0xd8c8a0));dm.position.set(x,h,z);root.add(dm);}}
   planetAnim.push({town:'egypt',f:(t,dt)=>{beam.material.opacity=0.14+0.08*Math.sin(t*1.5);
-    boats.forEach(B=>{if(B.T.state!=='ground')return;B.z+=B.sp*dt;if(B.z>640)B.z=-640;if(B.z<-640)B.z=640;B.g.position.set(B.x,Math.sin(t*1.2+B.x)*0.2,B.z);B.g.rotation.y=B.sp>0?0:PI;B.g.rotation.z=Math.sin(t+B.z)*0.05;});
+    for(const sg of[1,-1]){const a=boats.filter(B=>B.T.state==='ground'&&Math.sign(B.sp)===sg).sort((p,q)=>(p.z-q.z)*sg); // a slower boat ahead: ease off instead of sailing through it
+      a.forEach((B,i)=>{if(B.v===undefined)B.v=Math.abs(B.sp);let want=Math.abs(B.sp);if(a.length>1){const N=a[(i+1)%a.length];let gap=(N.z-B.z)*sg;if(gap<=0)gap+=1280;if(gap<34)want=Math.min(want,(N.v||0)*clamp((gap-24)/8,0,1));}B.v+=(want-B.v)*Math.min(1,dt*3);});}
+    boats.forEach(B=>{if(B.T.state!=='ground')return;B.z+=(B.v!==undefined?B.v:Math.abs(B.sp))*Math.sign(B.sp)*dt;if(B.z>640)B.z=-640;if(B.z<-640)B.z=640;B.g.position.set(B.x,Math.sin(t*1.2+B.x)*0.2,B.z);B.g.rotation.y=B.sp>0?0:PI;B.g.rotation.z=Math.sin(t+B.z)*0.05;});
     targets.forEach(T=>{const u=T.mesh.userData;if(u.legs&&!u.zombie&&T.state==='ground'){const sw=Math.sin(t*7+T.mesh.id)*0.4;u.legs[0].rotation.z=sw;u.legs[1].rotation.z=-sw;u.arms[0].rotation.z=-sw;u.arms[1].rotation.z=sw;}if(u.zombie&&T.state==='ground'){u.legs[0].rotation.z=Math.sin(t*3+T.mesh.id)*0.35;u.legs[1].rotation.z=-Math.sin(t*3+T.mesh.id)*0.35;u.body.rotation.z=Math.sin(t*1.5+T.mesh.id)*0.08;}});}});
   // ===================== MORE EGYPT =====================
   {const objs=[],add=m=>{objs.push(m);return m;},sand=lam(0xcfae74,0x1a1006),gold=basic(0xffd040);
@@ -3109,10 +3111,11 @@ beginTown('egypt');
       compactCritter(g);g.userData.emoji='🎈';g.userData.pts=130;g.userData.heat=0.2;root.add(g);const B={g,fl,cx:rand(-200,260),cz:rand(-60,330),r:rand(60,140),sp:rand(.03,.06)*(i%2?1:-1),ph:rand(0,6),y:rand(34,52)};
       const T={type:'critter',mesh:g,still:true,spawn:T=>{T.mesh.visible=true;T.state='ground';resetRot(T.mesh);}};T.state='ground';targets.push(T);B.T=T;bal.push(B);EGY_BAL.push(B);}
     // 🐊 crocodiles cruising the Nile
+    // crocs swim along the banks, clear of the boat lanes in the middle of the river
     const crocs=[];for(let i=0;i<6;i++){const g=new THREE.Group();box(g,7,0.8,1.6,0x4a6a3a,0,0.4,0);box(g,2.4,0.5,1.1,0x4a6a3a,4.4,0.4,0);g.userData.emoji='🐊';g.userData.pts=110;g.userData.heat=0;root.add(g);useModel('croc',g);
-      const C={g,x:NX+rand(-30,30),z:rand(-600,600),sp:rand(3,6)*(i%2?1:-1),ph:rand(0,6)};const T={type:'critter',mesh:g,still:true,spawn:T=>{T.mesh.visible=true;T.state='ground';resetRot(T.mesh);}};T.state='ground';targets.push(T);C.T=T;crocs.push(C);}
+      const C={g,x:NX+(i%2?1:-1)*(25+(i>>1)*4),z:rand(-600,600),sp:rand(3,6)*(i%2?1:-1),ph:rand(0,6)};const T={type:'critter',mesh:g,still:true,spawn:T=>{T.mesh.visible=true;T.state='ground';resetRot(T.mesh);}};T.state='ground';targets.push(T);C.T=T;crocs.push(C);}
     planetAnim.push({town:'egypt',f:(t,dt)=>{bal.forEach(B=>{if(B.ride)return;B.fl.material.opacity=.5+.5*Math.abs(Math.sin(t*2+B.ph));if(B.T.state!=='ground')return;const a=t*B.sp+B.ph;if(B.rel){B.rel=false;B.cx=B.g.position.x-Math.cos(a)*B.r;B.cz=B.g.position.z-Math.sin(a)*B.r;B.y=Math.max(20,B.g.position.y-Math.sin(t*.4+B.ph)*4);B.fl.scale.set(4,5,1);}B.g.position.set(B.cx+Math.cos(a)*B.r,B.y+Math.sin(t*.4+B.ph)*4,B.cz+Math.sin(a)*B.r);B.g.rotation.y=t*.1;});
-      crocs.forEach(C=>{if(C.T.state!=='ground')return;C.z+=C.sp*dt;if(C.z>640)C.z=-640;if(C.z<-640)C.z=640;C.g.position.set(C.x+Math.sin(t*.3+C.ph)*6,-0.35,C.z);C.g.rotation.set(0,(C.sp>0?-PI/2:PI/2)+Math.sin(t*2+C.ph)*.12,0);});}});}
+      crocs.forEach(C=>{if(C.T.state!=='ground')return;C.z+=C.sp*dt;if(C.z>640)C.z=-640;if(C.z<-640)C.z=640;C.g.position.set(C.x+Math.sin(t*.3+C.ph)*2,-0.35,C.z);C.g.rotation.set(0,(C.sp>0?-PI/2:PI/2)+Math.sin(t*2+C.ph)*.12,0);});}});}
   // abductable: camels, tourists, and mummies shuffling around the pyramids
   for(let i=0;i<16;i++){const T={type:'critter',mesh:makeCamel(),spawn:spawnCow,fl:fields};T.spawn(T);targets.push(T);}
   for(let i=0;i<18;i++){const T={type:'critter',mesh:useAnim('person',makeHuman(false),'egypt'),spawn:spawnCow,fl:[{x:SX+45,z:SZ+10},{x:GP[0],z:GP[1]+GP[2]/2+26},{x:-60,z:70},{x:-170,z:60},{x:60,z:-60},{x:NX-60,z:0}],rad:28};T.spawn(T);targets.push(T);}
@@ -4005,7 +4008,7 @@ function makeShowgirl(){
       else if(sc===2){cg.fillStyle='#0a1430';cg.fillRect(0,0,512,64);for(let i=0;i<6;i++){const x=((t*90+i*95)%620)-60,y=20+Math.sin(t*2+i)*10;cg.fillStyle='#9affb0';cg.beginPath();cg.ellipse(x,y,22,6,0,0,2*PI);cg.fill();cg.fillStyle='#45eaff';cg.beginPath();cg.ellipse(x,y-5,9,6,0,PI,2*PI);cg.fill();cg.fillStyle='rgba(255,255,160,.35)';cg.beginPath();cg.moveTo(x-6,y+4);cg.lineTo(x+6,y+4);cg.lineTo(x+16,64);cg.lineTo(x-16,64);cg.fill();}}
       else{cg.font='900 40px system-ui';cg.fillStyle=`hsl(${(t*90)%360},100%,60%)`;const tx='★ FREMONT STREET ★ WELCOME EARTHLINGS ★ ';const w=cg.measureText(tx).width;const o=-(t*120)%w;for(let x=o;x<512;x+=w)cg.fillText(tx,x,48);}
       ctex.needsUpdate=true;};
-    // 🧗 zipline under the canopy (beam the riders off it!)
+    // 🧗 zipline under the canopy (beam the riders off it!). Each rider keeps their own spot on the line, so they never ride stacked on top of each other
     const Z0=new V3(-FL-24,38,FZ+26),Z1=new V3(FL-40,14,FZ+21);
     add(box(root,8,40,8,0x3a3a44,-FL-26,20,FZ+38));add(box(root,3,1.2,14,0x3a3a44,-FL-25,38.6,FZ+31));const zg=new THREE.BufferGeometry().setFromPoints([Z0,Z1]);root.add(new THREE.Line(zg,new THREE.LineBasicMaterial({color:0xd8d8e0})));
     colliders.push({x0:-FL-30,x1:-FL-22,z0:FZ+34,z1:FZ+42,h:40,y0:0});
@@ -4058,7 +4061,7 @@ function makeShowgirl(){
         spawn:T=>{spawnCow(T);if(T.still){T.mesh.position.set(sx+rand(-4,4),0,FZ-6+rand(-4,4));T.mesh.rotation.set(0,rand(0,2*PI),0);}}};
       T.mesh.userData.T=T;T.spawn(T);targets.push(T);}
     planetAnim.push({town:TOWN,f:(t,dt)=>{ct-=dt;if(ct<=0&&Math.abs(pos.z-FZ)<600){ct=0.08;drawCanopy(t);}arm.rotation.z=Math.sin(t*3)*0.6;
-      riders.forEach(T=>{if(T.state!=='ground')return;T.u+=dt*0.05;if(T.u>1)T.u=0;T.mesh.position.lerpVectors(Z0,Z1,T.u);T.mesh.position.y-=4.2;T.mesh.rotation.set(0,0,0);});}});
+      riders.forEach((T,i)=>{if(T.state!=='ground')return;T.u=(t*0.05+i/5)%1;T.mesh.position.lerpVectors(Z0,Z1,T.u);T.mesh.position.y-=4.2;T.mesh.rotation.set(0,0,0);});}});
   };
   window.__airBase=function(NX,NZ,TOWN){const objs=[],add=m=>{objs.push(m);return m;};
     add(flatPlane(640,330,0x5e5650,-1.2,NX,NZ+20));
@@ -4535,7 +4538,8 @@ beginTown('vegas');
     // 🏎️ luxury cars cruising the Strip itself (150 pts)
     {const strip=chains.filter(c=>{let sx=0,sz=0;c.p.forEach(q=>{sx+=q[0];sz+=q[1];});sx/=c.p.length;sz/=c.p.length;return c.L>45&&c.w>=5.5&&sx>-120&&sx<40&&sz>-700&&sz<900&&Math.abs(c.p[0][1]-c.p[c.p.length-1][1])>Math.abs(c.p[0][0]-c.p[c.p.length-1][0]);}).sort((a,b)=>b.L-a.L).slice(0,10),use=strip.length?strip:big;
       for(let i=0;i<14;i++){const c=use[i%use.length],g=__mkLux(i),C={c,d:rand(0,c.L),dir:i%2?1:-1,sp:rand(16,26),keep:n=>use.includes(n)};const T={type:'critter',mesh:g,still:true,spawn:T=>{C.d=rand(0,C.c.L);T.mesh.visible=true;T.state='ground';resetRot(T.mesh);}};T.state='ground';targets.push(T);C.T=T;cars.push(C);}}
-    planetAnim.push({town:'vegas',f:(t,dt)=>{cars.forEach(C=>{if(C.T.state!=='ground')return;C.d+=C.dir*C.sp*dt;if(C.d>C.c.L||C.d<0){const n=nextRoad(C.c,C.d>0?1:0,C.keep);if(n){C.c=n[0];C.dir=n[1];C.d=n[1]>0?0.01:n[0].L-0.01;}else{C.dir=-C.dir;C.d=clamp(C.d,0.01,C.c.L-0.01);}}at(C.c,C.d);const off=C.c.w*0.22*C.dir,m=C.T.mesh;
+    // traffic queues instead of driving through itself, and each car keeps right so oncoming cars stay in their own lane
+    planetAnim.push({town:'vegas',f:(t,dt)=>{trafficQueue(cars,dt);cars.forEach(C=>{if(C.T.state!=='ground')return;C.d+=C.dir*C.v*dt;if(C.d>C.c.L||C.d<0){const n=nextRoad(C.c,C.d>0?1:0,C.keep);if(n){C.c=n[0];C.dir=n[1];C.d=n[1]>0?0.01:n[0].L-0.01;}else{C.dir=-C.dir;C.d=clamp(C.d,0.01,C.c.L-0.01);}}at(C.c,C.d);const off=Math.max(C.c.w*0.22,1.6)*C.dir,m=C.T.mesh;
       m.position.set(o.x-Math.sin(o.a)*off,0,o.z+Math.cos(o.a)*off);m.rotation.set(0,-o.a+(C.dir<0?PI:0),0);});}});}
   // crowds at the Sphere and under the big wheel (only on open ground, never inside a building)
   {const inB=(x,z)=>BL.some(b=>{const n=(b.length-2)/2;let c=false;for(let i=0,j=n-1;i<n;j=i++){const xi=b[2+2*i],zi=b[3+2*i],xj=b[2+2*j],zj=b[3+2*j];if((zi>z)!==(zj>z)&&x<(xj-xi)*(z-zi)/(zj-zi)+xi)c=!c;}return c;});
@@ -4718,7 +4722,7 @@ beginTown('city');
       if(!home)o.T.mesh.userData.body.rotation.z+=(0-o.T.mesh.userData.body.rotation.z)*Math.min(1,dt*2);});}});}
   // 🚕 traffic on the real avenues and streets: yellow cabs and cars follow the real road lines, keeping to the right, and can be beamed up
   {const chains=D.road.filter(r=>r[0]>=8).map(r=>{const p=[];for(let i=1;i+1<r.length;i+=2)p.push([r[i],r[i+1]]);const len=[0];for(let i=1;i<p.length;i++)len.push(len[i-1]+Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]));return{p,len,L:len[len.length-1],w:r[0]*0.45};}).filter(c=>c.L>90).sort((a,b)=>b.L-a.L).slice(0,40);
-    const cars=[],o={x:0,z:0,a:0},cab=lam(0xffc820,0x3a2a00);
+    const cars=[],RAC=[],o={x:0,z:0,a:0},cab=lam(0xffc820,0x3a2a00);
     const at=(c,d)=>{let i=1;while(i<c.len.length-1&&c.len[i]<d)i++;const a=c.p[i-1],b=c.p[i],t=(d-c.len[i-1])/Math.max(0.001,c.len[i]-c.len[i-1]);o.x=a[0]+(b[0]-a[0])*t;o.z=a[1]+(b[1]-a[1])*t;o.a=Math.atan2(b[1]-a[1],b[0]-a[0]);};
     if(chains.length)for(let i=0;i<46;i++){const c=chains[i%chains.length],g=makeCar();if(!g.userData.police){if(i%5<3){g.children[0].material=cab;g.userData.emoji='🚕';g.userData.pts=70;}else g.userData.emoji='🚗';}
       const C={c,d:rand(0,c.L),dir:i%2?1:-1,sp:rand(12,20)};const T={type:'critter',mesh:g,still:true,spawn:T=>{C.d=rand(0,c.L);T.mesh.visible=true;T.state='ground';resetRot(T.mesh);}};T.state='ground';g.userData.T=T;targets.push(T);C.T=T;cars.push(C);}
@@ -4726,10 +4730,13 @@ beginTown('city');
     for(let i=0;i<3&&i<chains.length;i++){const c=chains[i],g=new THREE.Group();box(g,4.2,1,2,pick([0xff3fd2,0x3de1ff,0xffd84a]),0,0.9,0);
       const glow=glowSprite(pick([0xff3fd2,0x3de1ff,0x7dffb0]),0,0,0,9,0.9);g.add(glow);glow.position.y=0.3;g.userData.emoji='🏎️';g.userData.pts=150;g.userData.heat=1.2;root.add(g);useModel('car',g);
       const cop=new THREE.Group();box(cop,4.4,1.1,2,0x1a1a20,0,1,0);root.add(cop);useModel('police',cop);const rL=glowSprite(0xff2a2a,0,0,0,3,0.9),bL=glowSprite(0x2a5aff,0,0,0,3,0.9);cop.add(rL,bL);rL.position.set(0,2.4,0.6);bL.position.set(0,2.4,-0.6);
-      const T={type:'critter',mesh:g,still:true,s:i*c.L/2,spawn:T=>{T.s=rand(0,2*c.L);T.mesh.visible=true;T.state='ground';}};T.spawn(T);targets.push(T);
+      const T={type:'critter',mesh:g,still:true,s:i*c.L/2,spawn:T=>{T.s=rand(0,2*c.L);T.mesh.visible=true;T.state='ground';}};T.spawn(T);targets.push(T);const R={T,g,cop,sp:52,v:52};RAC.push(R);
       const put=(m,sv)=>{sv=((sv%(2*c.L))+2*c.L)%(2*c.L);const dir=sv<c.L?1:-1;at(c,dir>0?sv:2*c.L-sv);const off=c.w*0.12*dir;m.position.set(o.x-Math.sin(o.a)*off,0,o.z+Math.cos(o.a)*off);m.rotation.set(0,-o.a+(dir<0?PI:0),0);};
-      planetAnim.push({town:'city',f:(t,dt)=>{if(T.state==='ground'){T.s+=52*dt;put(g,T.s);}cop.visible=T.state==='ground';if(cop.visible){put(cop,T.s-26);const f=(t*6|0)%2;rL.visible=!!f;bL.visible=!f;}}});}
-    planetAnim.push({town:'city',f:(t,dt)=>{cars.forEach(C=>{if(C.T.state!=='ground')return;C.d+=C.sp*C.dir*dt;if(C.d>C.c.L){C.d=C.c.L;C.dir=-1;}else if(C.d<0){C.d=0;C.dir=1;}at(C.c,C.d);
+      planetAnim.push({town:'city',f:(t,dt)=>{if(T.state==='ground'){T.s+=R.v*dt;put(g,T.s);}cop.visible=T.state==='ground';if(cop.visible){put(cop,T.s-26);const f=(t*6|0)%2;rL.visible=!!f;bL.visible=!f;}}});}
+    // every car (and street racer) looks a few metres ahead and brakes for anything in its lane or crossing in front, so traffic queues instead of driving through itself
+    const W=[];cars.forEach(C=>W.push(C));RAC.forEach(R=>W.push(R));
+    planetAnim.push({town:'city',f:(t,dt)=>{trafficQueue(W,dt,RAC.filter(R=>R.cop.visible).map(R=>R.cop));
+      cars.forEach(C=>{if(C.T.state!=='ground')return;C.d+=C.v*C.dir*dt;if(C.d>C.c.L){C.d=C.c.L;C.dir=-1;}else if(C.d<0){C.d=0;C.dir=1;}at(C.c,C.d);
       const off=C.c.w*0.33*C.dir;C.T.mesh.position.set(o.x-Math.sin(o.a)*off,0,o.z+Math.cos(o.a)*off);C.T.mesh.rotation.y=-o.a+(C.dir<0?PI:0);});}});}
   // 🚁 rooftop helipad, MANDO WINDOW TINTING sign, live score billboards and a low-flying news chopper (moved over from Neon City)
   {const pickT=(x,z)=>TALL.filter(T=>Math.hypot(T.x-x,T.z-z)<45&&T.ar>250).sort((p,q)=>q.h-p.h)[0]||TALL[0],bigT=(x,z)=>TALL.filter(T=>Math.hypot(T.x-x,T.z-z)<80&&!TALL.some(U=>U!==T&&U.h>T.h+2&&Math.hypot(U.x-T.x,U.z-T.z)<Math.sqrt(T.ar)*0.75+8)).sort((p,q)=>q.ar-p.ar)[0]||TALL[0], // the widest roof nearby that has no taller tier beside it
@@ -4799,13 +4806,14 @@ beginTown('city');
     const fe=new THREE.Group();box(fe,22,3,8,0xf0f0f0,0,1.8,0);box(fe,15,3,6.4,0xff8a3d,-1,4.8,0);box(fe,5,2.4,4,0xf0f0f0,3,7.4,0);box(fe,1.4,3,1.4,0x30343c,-4,7.8,0);for(let i=0;i<5;i++)box(fe,1.6,1,0.2,0xffe9a0,-6+i*2.6,5,3.25);
     fe.userData.emoji='⛴️';fe.userData.pts=250;fe.userData.heat=1;root.add(fe);const FT={type:'critter',mesh:fe,still:true,spawn:T=>{T.mesh.visible=true;T.state='ground';resetRot(T.mesh);}};FT.spawn(FT);targets.push(FT);
     // 🚤 speedboats racing around the island and up and down the river (beam-able, 180 pts)
-    {const SB=[];[[SX,SZ,105,105,0.34,0xff4a4a],[SX,SZ,150,170,-0.27,0x3de1ff],[SX-20,SZ+40,200,260,0.21,0xffd040],[-740,-150,90,330,0.16,0x2dff9a],[-720,480,110,150,-0.3,0xff8a3d],[-800,60,60,520,0.12,0xffffff]].forEach(([cx,cz,rx,rz,sp,c],i)=>{
+    // each boat has its own lane, and no two lanes cross: three rings round the island (inside and outside the ferry's ring) and two long loops up and down the open river
+    {const SB=[];[[SX,SZ,92,92,0.36,0xff4a4a,0],[SX,SZ,150,168,-0.27,0x3de1ff,1.3],[SX,SZ,182,205,0.2,0xffd040,2.6],[-1080,0,46,820,0.05,0x2dff9a,0],[-1080,0,46,820,0.05,0xffffff,PI],[-1290,150,55,700,-0.06,0xff8a3d,1]].forEach(([cx,cz,rx,rz,sp,c,ph],i)=>{
         const g=new THREE.Group();box(g,7,1.2,2.6,0xf4f4f8,0,0.9,0);box(g,2.4,0.9,2.2,c,2.6,1.3,0);box(g,2,1,2,0x1a2a3a,-0.4,1.9,0);box(g,7.1,0.3,2.7,c,0,0.5,0);
         const wk=new THREE.Mesh(new THREE.PlaneGeometry(11,3.2),new THREE.MeshBasicMaterial({map:GLOW,color:0xffffff,transparent:true,opacity:0.7,depthWrite:false}));wk.rotation.x=-PI/2;wk.position.set(-7,0.08,0);wk.userData.keep=true;g.add(wk); // foamy wake trailing behind
         g.userData.emoji='🚤';g.userData.pts=180;g.userData.heat=0.8;root.add(g);useModel('speedboat',g);
-        const T={type:'critter',mesh:g,still:true,spawn:T=>{T.mesh.visible=true;T.state='ground';resetRot(T.mesh);}};T.spawn(T);targets.push(T);SB.push({T,g,cx,cz,rx,rz,sp,ph:i*1.3});});
-      planetAnim.push({town:'city',f:t=>{SB.forEach(B=>{if(B.T.state!=='ground')return;const an=t*B.sp+B.ph,x=Math.max(B.cx+Math.cos(an)*B.rx,-1500),z=B.cz+Math.sin(an)*B.rz,dx=-Math.sin(an)*B.rx*B.sp,dz=Math.cos(an)*B.rz*B.sp;
-        B.g.position.set(Math.min(x,-585),0.25+Math.sin(t*6+B.ph)*0.12,z);B.g.rotation.set(0,Math.atan2(-dz,dx),Math.sin(t*5+B.ph)*0.04);});}});}
+        const T={type:'critter',mesh:g,still:true,spawn:T=>{T.mesh.visible=true;T.state='ground';resetRot(T.mesh);}};T.spawn(T);targets.push(T);SB.push({T,g,cx,cz,rx,rz,sp,ph});});
+      planetAnim.push({town:'city',f:t=>{SB.forEach(B=>{if(B.T.state!=='ground')return;const an=t*B.sp+B.ph,x=B.cx+Math.cos(an)*B.rx,z=B.cz+Math.sin(an)*B.rz,dx=-Math.sin(an)*B.rx*B.sp,dz=Math.cos(an)*B.rz*B.sp;
+        B.g.position.set(x,0.25+Math.sin(t*6+B.ph)*0.12,z);B.g.rotation.set(0,Math.atan2(-dz,dx),Math.sin(t*5+B.ph)*0.04);});}});}
     // 🎈 the blimp circles over Central Park (catch it!)
     const bl=new THREE.Group();const env=new THREE.Mesh(new THREE.SphereGeometry(1,24,14),new THREE.MeshLambertMaterial({color:0xd8dce4,emissive:0x202428}));env.scale.set(16,5.2,5.2);bl.add(env);
     for(const [y,z] of[[4,0],[-4,0],[0,4],[0,-4]])box(bl,4,y?3:0.4,z?3:0.4,0x3de1ff,-14,y*0.8,z*0.8);
@@ -4882,8 +4890,9 @@ beginTown('city');
   window.__cityBF=[{x:130,z:-640},{x:420,z:-650}]; // Bigfoot's two patches of pine woods, deep in Central Park
   // 🌭 hot dog carts on the busy corners (beam-able, 90 pts)
   {const spots=[[TS[0]+6,TS[1]+8],[TS[0]-10,TS[1]-30],[D.sp.bryant[0]+30,D.sp.bryant[1]+10],[283,-290],[-236,410],[8,-492],[138,360],[CITY_START.x-30,CITY_START.z+6],[60,-45],[-300,120]];
-    const clear=(x,z)=>!colliders.some(b=>x>b.x0-3&&x<b.x1+3&&z>b.z0-3&&z<b.z1+3);
-    spots.forEach(([sx,sz],i)=>{let x=sx,z=sz;for(let k=0;k<60&&!clear(x,z);k++){const an=k*2.4,r=3+k*0.9;x=sx+Math.cos(an)*r;z=sz+Math.sin(an)*r;}
+    const offRoad=(x,z)=>D.road.every(r=>{const w=r[0]*0.45*0.75+1.8;for(let i=1;i+3<r.length;i+=2){const ax=r[i],az=r[i+1],dx=r[i+2]-ax,dz=r[i+3]-az,l2=dx*dx+dz*dz||1,u=clamp(((x-ax)*dx+(z-az)*dz)/l2,0,1);if(Math.hypot(x-ax-dx*u,z-az-dz*u)<w)return false;}return true;}); // on the sidewalk, not in the traffic lane
+    const clear=(x,z)=>!colliders.some(b=>x>b.x0-3&&x<b.x1+3&&z>b.z0-3&&z<b.z1+3)&&offRoad(x,z);
+    spots.forEach(([sx,sz],i)=>{let x=sx,z=sz;for(let k=0;k<160&&!clear(x,z);k++){const an=k*2.4,r=3+k*0.9;x=sx+Math.cos(an)*r;z=sz+Math.sin(an)*r;}
       const g=new THREE.Group();box(g,3.2,1.6,1.6,0xd8d8e0,0,1.5,0);box(g,3.3,0.25,1.7,0xd83a3a,0,2.4,0);for(const wx of[-1.1,1.1]){const w=new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.5,0.25,10),lam(0x111111));w.rotation.x=PI/2;w.position.set(wx,0.5,0.85);g.add(w);}
       box(g,0.12,2.6,0.12,0x8a94a6,0,3.6,0);const um=new THREE.Mesh(new THREE.ConeGeometry(2.4,1.1,8),lam(i%2?0xffd040:0xff4a4a,0x201008));um.position.y=5.3;g.add(um);box(g,0.9,0.35,0.3,0xc87a3a,-0.6,2.75,0.3);
       g.userData.emoji='🌭';g.userData.pts=90;g.userData.heat=0.5;root.add(g);const ry=rand(0,6);
@@ -4896,7 +4905,7 @@ beginTown('city');
   for(let i=0;i<14;i++){const T={type:'cow',mesh:makeCow(),spawn:spawnCow,fl:fields,rad:30};T.spawn(T);targets.push(T);}
   for(let i=0;i<40;i++){const T={type:'critter',mesh:useAnim('person',makeHuman(false),'city'),spawn:spawnCow,fl:[{x:TS[0],z:TS[1],rad:12},{x:TS[0]+12,z:TS[1]-24,rad:10},{x:TS[0]-12,z:TS[1]+24,rad:10},{x:D.sp.bryant[0],z:D.sp.bryant[1]},{x:283,z:-276,rad:12},{x:-236,z:403,rad:8},{x:3.5,z:-499,rad:10},{x:138,z:354,rad:8}],rad:22};T.spawn(T);targets.push(T);}
 })();
-endTown('city',[300,1700]);Object.assign(towns.city,{fogC:new THREE.Color(0x141a30),skyTint:0x3a4a8a,label:'🗽 NEW YORK',bloom:0.5,grade:{exp:1.04,sat:1.14,con:0.22,warm:-0.02,vig:0.42}});
+endTown('city',[300,1700]);Object.assign(towns.city,{solidWalk:true,fogC:new THREE.Color(0x141a30),skyTint:0x3a4a8a,label:'🗽 NEW YORK',bloom:0.5,grade:{exp:1.04,sat:1.14,con:0.22,warm:-0.02,vig:0.42}});
 
 // 🔴 MARS
 beginTown('mars');
@@ -5617,7 +5626,8 @@ const DUBAI_MAP={"bld":[[73.5,467,-875,469,-883,467,-889,460,-886,453,-878,455,-
   {const chains=D.road.filter(r=>r[0]>=6).map(r=>{const p=[];for(let i=1;i+1<r.length;i+=2)p.push([r[i],r[i+1]]);const len=[0];for(let i=1;i<p.length;i++)len.push(len[i-1]+Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]));return{p,len,L:len[len.length-1],w:r[0]*0.3};}).filter(c=>c.L>70).sort((a,b)=>b.L-a.L).slice(0,14),cars=[],o={x:0,z:0,a:0};
     const at=(c,d)=>{let i=1;while(i<c.len.length-1&&c.len[i]<d)i++;const a=c.p[i-1],b=c.p[i],t=(d-c.len[i-1])/Math.max(0.001,c.len[i]-c.len[i-1]);o.x=a[0]+(b[0]-a[0])*t;o.z=a[1]+(b[1]-a[1])*t;o.a=Math.atan2(b[1]-a[1],b[0]-a[0]);};
     if(chains.length)for(let i=0;i<24;i++){const c=chains[i%chains.length],g=i<14?__mkLux(i):makeCar();if(i>=14&&!g.userData.police)g.userData.emoji='🚗';const Cc={c,d:rand(0,c.L),dir:i%2?1:-1,sp:rand(14,24)};const T={type:'critter',mesh:g,still:true,spawn:T=>{Cc.d=rand(0,c.L);T.mesh.visible=true;T.state='ground';resetRot(T.mesh);}};T.state='ground';targets.push(T);Cc.T=T;cars.push(Cc);}
-    anim.push((t,dt)=>{cars.forEach(Cc=>{if(Cc.T.state!=='ground')return;Cc.d+=Cc.sp*Cc.dir*dt;if(Cc.d>Cc.c.L){Cc.d=Cc.c.L;Cc.dir=-1;}else if(Cc.d<0){Cc.d=0;Cc.dir=1;}at(Cc.c,Cc.d);const off=Cc.c.w*0.3*Cc.dir;Cc.T.mesh.position.set(o.x-Math.sin(o.a)*off,0.3,o.z+Math.cos(o.a)*off);Cc.T.mesh.rotation.y=-o.a+(Cc.dir<0?PI:0);});});}
+    // traffic queues instead of driving through itself, and each car keeps right so oncoming cars stay in their own lane
+    anim.push((t,dt)=>{trafficQueue(cars,dt);cars.forEach(Cc=>{if(Cc.T.state!=='ground')return;Cc.d+=Cc.v*Cc.dir*dt;if(Cc.d>Cc.c.L){Cc.d=Cc.c.L;Cc.dir=-1;}else if(Cc.d<0){Cc.d=0;Cc.dir=1;}at(Cc.c,Cc.d);const off=Math.max(Cc.c.w*0.3,1.6)*Cc.dir;Cc.T.mesh.position.set(o.x-Math.sin(o.a)*off,0.3,o.z+Math.cos(o.a)*off);Cc.T.mesh.rotation.y=-o.a+(Cc.dir<0?PI:0);});});}
   {const Y=[],S=window.__dubai.sail;[[S[0],S[1],70,60,0.2],[S[0]-120,S[1]+40,90,50,-0.16],[S[0]+60,S[1]+90,120,60,0.13],[0,-620,160,40,0.1],[-300,-700,120,60,-0.12],[250,-560,90,40,0.18]].forEach(([cx,cz,rx,rz,sp],i)=>{
       const g=new THREE.Group();box(g,13,1.6,4,0xffffff,0,1,0);box(g,7,1.6,3.4,0xf0f4f8,-1,2.6,0);box(g,4,1.3,2.8,0x1a2a3a,-0.4,4,0);box(g,13.2,0.3,4.1,0x1a4a8a,0,0.5,0);
       const wk=new THREE.Mesh(new THREE.PlaneGeometry(16,4.4),new THREE.MeshBasicMaterial({map:GLOW,color:0xffffff,transparent:true,opacity:0.7,depthWrite:false}));wk.rotation.x=-PI/2;wk.position.set(-11,0.1,0);wk.userData.keep=true;g.add(wk);
@@ -9126,15 +9136,69 @@ function abduct(T){
   blip(isCow?210:260,isCow?720:920,0.28,'sine',0.14);
   setTimeout(()=>blip(760,1850,0.18,'triangle',0.11),120);
 }
+// ---------- 🧱 things on the ground take up space ----------
+// Walkers (people, cows, animals) step around each other and around parked things (carts, food trucks, hay bales...).
+// Cars in a lane keep a gap to the car ahead. In worlds with real building walls (towns[n].solidWalk), walkers
+// don't walk into buildings and dropped things land on the roof instead of falling inside.
+const GP={C:32,cell:8,hash:new Map(),pool:[]},gpK=(i,k)=>(i+20000)*40000+k+20000; // number keys: no strings made every frame
+function gpGrid(){const tw=towns[curTown];if(!tw)return null;if(tw._sg)return tw._sg;const g=new Map(),C=GP.C;
+  tw.colliders.forEach(c=>{if(c.y0>1||c.h<2)return;for(let i=Math.floor(c.x0/C);i<=Math.floor(c.x1/C);i++)for(let k=Math.floor(c.z0/C);k<=Math.floor(c.z1/C);k++){const key=gpK(i,k);let a=g.get(key);if(!a)g.set(key,a=[]);a.push(c);}});
+  return tw._sg=g;}
+function gpWall(x,z,r){const g=gpGrid();if(!g)return null;const a=g.get(gpK(Math.floor(x/GP.C),Math.floor(z/GP.C)));if(!a)return null;for(const c of a)if(x>c.x0-r&&x<c.x1+r&&z>c.z0-r&&z<c.z1+r)return c;return null;}
+function gpFloor(x,z,y){if(!towns[curTown].solidWalk)return 0;const g=gpGrid();if(!g)return 0;const a=g.get(gpK(Math.floor(x/GP.C),Math.floor(z/GP.C)));let f=0;if(a)for(const c of a)if(x>c.x0&&x<c.x1&&z>c.z0&&z<c.z1&&c.h<=y+0.5&&c.h>f)f=c.h;return f;} // the highest roof under a falling thing
+function gpRad(T){const m=T.mesh,n=m.children.length;if(T._gr!==undefined&&T._grn===n)return T._gr;
+  const ry=m.rotation.y,rx=m.rotation.x,rz=m.rotation.z;m.rotation.set(0,0,0);m.updateMatrixWorld(true);const bb=new THREE.Box3().setFromObject(m),sz=bb.getSize(new V3());m.rotation.set(rx,ry,rz);m.updateMatrixWorld(true);
+  T._grn=n;return T._gr=isFinite(sz.x)?clamp(Math.min(sz.x,sz.z)*0.45,0.45,6):1;}
+function gpWalker(T){return !T.still&&T.type!=='car'&&T.type!=='truck';}
+// road traffic that follows lines (New York, Dubai): each vehicle looks a few metres ahead and brakes for anything in its lane or crossing in front
+function trafficQueue(W,dt,extra){
+  const act=[];for(let i=0;i<W.length;i++){const E=W[i];if(E.v===undefined){E.v=E.sp;E.stuck=0;E.ghost=0;}E.i=i;E.blk=null;if(E.T.state!=='ground')continue;const m=E.T.mesh;E.x=m.position.x;E.z=m.position.z;E.fx=Math.cos(m.rotation.y);E.fz=-Math.sin(m.rotation.y);act.push(E);}
+  const obs=act.slice();if(extra)extra.forEach(m=>obs.push({x:m.position.x,z:m.position.z,fx:Math.cos(m.rotation.y),fz:-Math.sin(m.rotation.y)}));
+  for(const E of act){if(E.ghost>0){E.ghost-=dt;continue;}
+    for(const O of obs){if(O===E)continue;const rx=O.x-E.x,rz=O.z-E.z;if(rx*rx+rz*rz>150)continue;const al=rx*E.fx+rz*E.fz,lat=Math.abs(rx*E.fz-rz*E.fx);
+      if(al>0.5&&al<11&&lat<2.1&&!(lat>1&&O.fx*E.fx+O.fz*E.fz<-0.5)){E.blk=O;break;}}} // (oncoming cars in the other lane don't count)
+  for(const E of act){const B=E.blk;let go=!B;if(B&&B.blk===E&&E.i<B.i)go=true; // two cars meeting at a crossing: the first in the list goes first
+    E.stuck=E.v<0.5?E.stuck+dt:0;if(E.stuck>6){E.ghost=2;E.stuck=0;} // never jam for good
+    const want=go?E.sp:0;E.v+=(want-E.v)*Math.min(1,dt*(want<E.v?7:1.6));}
+}
+function groundAI(dt){
+  if(mode!=='ground'||!targets.length)return;
+  const H=GP.hash,cs=GP.cell;H.forEach(a=>{a.length=0;GP.pool.push(a);});H.clear();
+  const L=[];for(const T of targets){if(T.state!=='ground'||!T.mesh.visible)continue;const p=T.mesh.position;if(p.y>3.5&&!T.onRoof)continue; // fliers and swimmers are left alone
+    L.push(T);const key=gpK(Math.floor(p.x/cs),Math.floor(p.z/cs));let a=H.get(key);if(!a){a=GP.pool.pop()||[];H.set(key,a);}a.push(T);}
+  // 1) walkers push apart from each other and step around parked or passing things
+  for(const T of L){if(!gpWalker(T)||T.onRoof)continue;const p=T.mesh.position,r=gpRad(T),cx=Math.floor(p.x/cs),cz=Math.floor(p.z/cs);
+    for(let i=cx-1;i<=cx+1;i++)for(let k=cz-1;k<=cz+1;k++){const a=H.get(gpK(i,k));if(!a)continue;
+      for(const O of a){if(O===T)continue;const q=O.mesh.position;if(Math.abs(q.y-p.y)>2.5)continue;const dx=p.x-q.x,dz=p.z-q.z,d2=dx*dx+dz*dz,R=r+gpRad(O);if(d2>=R*R)continue;
+        const d=Math.sqrt(d2)||0.01,nx=d2?dx/d:Math.cos(T.mesh.id),nz=d2?dz/d:Math.sin(T.mesh.id),both=gpWalker(O)&&!O.onRoof,push=(R-d)*(both?0.5:1);
+        const inW=gpWall(p.x,p.z,r*0.3);let ux=nx*push,uz=nz*push;if(!inW&&gpWall(p.x+ux,p.z+uz,r*0.6)){if(!gpWall(p.x+ux,p.z,r*0.6))uz=0;else if(!gpWall(p.x,p.z+uz,r*0.6))ux=0;else continue;} // never pushed into a wall: slide along it instead
+        p.x+=ux;p.z+=uz;
+        if(T.wt>0.8){T.h=Math.atan2(nz,nx)+rand(-0.6,0.6);T.wt=rand(0.6,1.6);}}}}
+  // 2) cars on the straight lanes keep a gap to the car ahead (no driving through each other)
+  const lanes=GP.lanes||(GP.lanes=new Map());lanes.forEach(a=>{a.length=0;});
+  for(const T of L){if(T.axis===undefined||T.along===undefined||T.still)continue;const key=T.axis+'|'+T.lane+'|'+T.dir;let a=lanes.get(key);if(!a)lanes.set(key,a=[]);a.push(T);}
+  lanes.forEach(a=>{if(!a.length)return;const d=a[0].dir;a.sort((p,q)=>(p.along-q.along)*d);
+    for(let i=0;i<a.length;i++){const T=a[i];if(T.v===undefined)T.v=T.sp;let want=T.sp;
+      if(a.length>1){const N=a[(i+1)%a.length],W=2*(T.wrap||285);let gap=(N.along-T.along)*d;if(gap<=0)gap+=W;const need=(gpRad(T)+gpRad(N))*1.6+3;
+        if(gap<need+6)want=Math.min(want,(N.v!==undefined?N.v:N.sp)*clamp((gap-need)/6,0,1));}
+      T.v+=(want-T.v)*Math.min(1,dt*(want<T.v?6:1.5));}});
+}
 function cowWalk(T,dt){
   const m=T.mesh,f=T.field,dx=m.position.x-pos.x,dz=m.position.z-pos.z;let sp=T.sp;
   if(state==='play'&&!onFoot&&dx*dx+dz*dz<900&&pos.y<45){T.h=Math.atan2(dz,dx);sp=4;}
   else{T.wt-=dt;if(T.wt<=0){T.wt=rand(2,5);T.h=rand(0,2*PI);T.sp=Math.random()<0.4?0:rand(0.6,1.6);}}
   const RR=T.rad||42;if(Math.abs(m.position.x-f.x)>RR||Math.abs(m.position.z-f.z)>RR){T.h=Math.atan2(f.z-m.position.z,f.x-m.position.x);sp=Math.max(sp,1);}
   if(T.spMul){sp=Math.max(sp,0.8)*T.spMul;}
-  m.position.x+=Math.cos(T.h)*sp*dt;m.position.z+=Math.sin(T.h)*sp*dt;m.rotation.set(0,-T.h,0);
+  if(T.onRoof){m.rotation.set(0,-T.h,0);return;} // dropped on a roof: stay up there until beamed again
+  let nx=m.position.x+Math.cos(T.h)*sp*dt,nz=m.position.z+Math.sin(T.h)*sp*dt;
+  if(towns[curTown].solidWalk&&sp>0){const r=gpRad(T)*0.6;
+    if(T._lx===undefined||Math.abs(m.position.x-T._lx)+Math.abs(m.position.z-T._lz)>15){if(gpWall(m.position.x,m.position.z,r))for(let k=0;k<14;k++){const x=f.x+rand(-RR,RR)*0.85,z=f.z+rand(-RR,RR)*0.85;if(!gpWall(x,z,r)){m.position.set(x,m.position.y,z);break;}}} // spawned inside a building: move to an open spot
+    if(gpWall(nx,nz,r)&&!gpWall(m.position.x,m.position.z,r*0.5)){ // a wall ahead: slide along it, or turn around
+      if(!gpWall(nx,m.position.z,r))nz=m.position.z;else if(!gpWall(m.position.x,nz,r))nx=m.position.x;
+      else{nx=m.position.x;nz=m.position.z;T.h+=PI*rand(0.6,1.4);T.wt=rand(0.8,2);}}}
+  m.position.x=nx;m.position.z=nz;T._lx=nx;T._lz=nz;m.rotation.set(0,-T.h,0);
 }
-function carDrive(T,dt){const c0=T.c0||0,w=T.wrap||285;T.along+=T.dir*T.sp*dt;if(T.along>c0+w)T.along=c0-w;if(T.along<c0-w)T.along=c0+w;placeCar(T);}
+function carDrive(T,dt){const c0=T.c0||0,w=T.wrap||285;T.along+=T.dir*(T.v!==undefined?T.v:T.sp)*dt;if(T.along>c0+w)T.along=c0-w;if(T.along<c0-w)T.along=c0+w;placeCar(T);}
 
 // ---------- radar ----------
 const rc=$('radar'),rx=rc.getContext('2d');
@@ -9328,12 +9392,13 @@ function loop(now){
 
   // targets
   const canGrab=beamActive&&reach&&state==='play';
+  try{groundAI(dt);}catch(e){if(!GP.err){GP.err=1;console.warn('groundAI',e);}}
   for(const T of targets){
     const m=T.mesh;
     if(T.state==='gone'){T.rt-=dt;if(T.rt<=0)T.spawn(T);continue;}
     const dx=pos.x-m.position.x,dz=pos.z-m.position.z,d2=dx*dx+dz*dz;
     if((T.state==='ground'||T.state==='fall')&&canGrab&&d2<bR*bR){
-      T.state='lift';T.vy=0;T.liftTime=0;
+      T.state='lift';T.vy=0;T.liftTime=0;T.onRoof=false;
       T.liftAngle=Math.atan2(m.position.z-pos.z,m.position.x-pos.x);
       T.liftRadius=Math.max(0.6,Math.sqrt(d2));
     }
@@ -9355,8 +9420,8 @@ function loop(now){
         if(m.position.y>=pos.y-1.8)abduct(T);
       }
     }else if(T.state==='fall'){
-      T.vy-=35*dt;m.position.y+=T.vy*dt;
-      if(m.position.y<=0){m.position.y=0;T.state='ground';
+      const py=m.position.y;T.vy-=35*dt;m.position.y+=T.vy*dt;const fl=gpFloor(m.position.x,m.position.z,py); // lands on a roof if it was dropped over a building
+      if(m.position.y<=fl){m.position.y=fl;T.state='ground';T.onRoof=fl>0.5&&gpWalker(T);
         if(T.axis&&(T.type==='car'||T.type==='truck')){T.along=T.axis==='x'?m.position.x:m.position.z;placeCar(T);}else resetRot(m);
         if(T.vy<-20)blip(120,60,0.15,'square',0.08);}
     }
