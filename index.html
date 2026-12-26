@@ -4613,6 +4613,126 @@ const NYG=(function(){
   water.customProgramCacheKey=()=>'nycWater';
   function tick(t){U.uT.value=t;wN.offset.set(t*0.006,t*0.0035);}
   return {U,windows,walls,roofs,grass,water,tick};})();
+// ================= 🌧️ RAINY NEW YORK =================
+// Wet streets that mirror the city and the UFO's beam, falling rain, street mist and steam, light cones under the lamps and an overcast sky.
+// Everything lives inside New York's own group, so no other world is touched. Three levels (see tier()):
+//   2 = full mirror every frame (computers)   1 = small mirror every other frame, fewer drops (phones, Medium)   0 = no mirror, painted light streaks only (Low, or a device that struggles)
+const NYR=(function(){
+  const PL=0.08,U={uT:{value:0},uRef:{value:0},uM:{value:new THREE.Matrix4()},tRef:{value:null},uPx:{value:new THREE.Vector2(1/512,1/288)},uTaps:{value:1},uFogC:{value:new THREE.Color()},uCam:{value:new V3()},uVel:{value:new V3()},
+    uBeam:{value:new THREE.Vector4(0,0,0,0)},uBeamP:{value:new V3()},uFade:{value:1}};
+  const g1=(w,h,fn)=>texCanvas(w,h,fn);
+  // puddle map: soft tileable blobs (red = standing water, green = fine grain)
+  const pudT=paintTex(256,(u,v,o)=>{const F=RN.fbm;o[0]=clamp((F(u*6,v*6,6,4,71)-0.5)*1.9+0.5,0,1)*255;o[1]=F(u*48,v*48,48,2,73)*255;o[2]=F(u*12,v*12,12,3,75)*255;});pudT.wrapS=pudT.wrapT=THREE.RepeatWrapping;
+  // ---- wet surface: added to the street and pavement materials ----
+  function wet(mat,k){const was=mat.onBeforeCompile,key=mat.customProgramCacheKey();mat.onBeforeCompile=s=>{was(s);for(const n of['uT','uRef','uM','tRef','uPx','uTaps','uFogC'])s.uniforms[n]=U[n];s.uniforms.tPud={value:pudT};s.uniforms.uWet={value:k};
+      s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform mat4 uM;varying vec3 vWp;varying vec4 vRp;')
+        .replace('#include <project_vertex>','#include <project_vertex>\n{vec4 q=vec4(transformed,1.0);\n#ifdef USE_INSTANCING\nq=instanceMatrix*q;\n#endif\nq=modelMatrix*q;vWp=q.xyz;vRp=uM*vec4(q.x,'+PL.toFixed(2)+',q.z,1.0);}');
+      s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
+uniform float uT,uRef,uWet,uTaps;uniform sampler2D tRef,tPud;uniform vec2 uPx;uniform vec3 uFogC;varying vec3 vWp;varying vec4 vRp;
+vec2 nyRing(vec2 p,float sd){vec2 c=floor(p),f=fract(p)-0.5;vec2 h=fract(sin(vec2(dot(c,vec2(127.1,311.7)),dot(c,vec2(269.5,183.3)))+sd)*43758.5453);float ph=fract(uT*1.4+h.x);vec2 d=f-(h-0.5)*0.55;float r=length(d),w=r-ph*0.42;
+return d/(r+0.001)*sin(w*62.0)*smoothstep(0.075,0.0,abs(w))*(1.0-ph)*step(0.35,h.y);}`)
+        .replace('#include <fog_fragment>',`{vec3 V=cameraPosition-vWp;float D=length(V),up=clamp(V.y/D,0.0,1.0),fre=pow(1.0-up,2.5);
+vec3 n1=texture2D(tPud,vWp.xz/74.0).rgb,n2=texture2D(tPud,vWp.xz/9.0).rgb;
+float pud=smoothstep(0.44,0.58,n1.r*0.8+n2.r*0.2)*uWet,damp=0.55+0.45*n2.b;
+vec2 rp=vec2(0.0);float nr=1.0-smoothstep(30.0,85.0,D);if(nr>0.0){rp=nyRing(vWp.xz*0.62,0.0);if(uTaps>1.5)rp+=nyRing(vWp.xz*0.95+7.3,1.7);rp*=nr;}
+vec2 wob=(texture2D(tPud,vWp.xz/5.0+uT*0.02).gb-0.5)*mix(0.030,0.007,pud)/(1.0+D*0.012);
+vec2 uv=vRp.xy/vRp.w+wob+rp*0.012;float sm=mix(0.055,0.006,pud);
+vec3 rf=texture2D(tRef,uv).rgb;
+if(uTaps>1.5){float j=(n2.g-0.5)*0.5;rf=rf*0.24+texture2D(tRef,uv+vec2(0.0,(0.35+j)*sm)).rgb*0.2+texture2D(tRef,uv-vec2(0.0,(0.35-j)*sm)).rgb*0.2+texture2D(tRef,uv+vec2(0.0,(0.8+j)*sm)).rgb*0.13+texture2D(tRef,uv-vec2(0.0,(0.8-j)*sm)).rgb*0.13+texture2D(tRef,uv+vec2(0.0,(1.4+j)*sm)).rgb*0.1;}
+else rf=rf*0.5+texture2D(tRef,uv+vec2(0.0,sm*0.6)).rgb*0.25+texture2D(tRef,uv-vec2(0.0,sm*0.6)).rgb*0.25;
+vec3 fake=uFogC*(0.40+0.45*n2.b);rf=mix(fake,rf,uRef);rf/=1.0+max(0.0,dot(rf,vec3(0.33))-0.42)*1.5;
+float st=mix(0.42*damp,0.95,pud)*(0.55+0.45*fre)*mix(0.7,1.0,uWet);
+gl_FragColor.rgb=gl_FragColor.rgb*mix(0.52,0.24,pud)*(uWet>0.9?0.62:1.0)*(1.0-st*0.5)+rf*st*1.7+vec3(0.55,0.65,0.8)*max(0.0,rp.x+rp.y)*0.10*(0.4+0.6*pud);}
+#include <fog_fragment>`);};
+    mat.customProgramCacheKey=()=>'nyWet'+key;return mat;}
+  // ---- the mirror: the city drawn once more from below the street into a small picture ----
+  const vcam=new THREE.PerspectiveCamera(),nrm=new V3(0,1,0),pl=new THREE.Plane(),cp=new THREE.Vector4(),q4=new THREE.Vector4(),va=new V3(),vb=new V3(),bias=new THREE.Matrix4().set(0.5,0,0,0.5,0,0.5,0,0.5,0,0,0.5,0.5,0,0,0,1);
+  let rt=null,drop=0,skip=0,mirrorOn=false,G=null,lastGfx=GFX;const saved=[];
+  const tier=()=>{if(lastGfx!==GFX){lastGfx=GFX;drop=0;}return GFX==='low'?0:Math.max(0,(GFX==='high'||(GFX==='auto'&&!IS_TOUCH)?2:1)-drop);};
+  function size(T){const w0=renderer.domElement.width,h0=renderer.domElement.height,w=Math.max(64,Math.round(Math.min(w0*(T>1?0.5:0.34),T>1?960:420))),h=Math.max(64,Math.round(w*h0/w0));
+    if(rt&&rt.width===w&&rt.height===h)return;if(rt)rt.dispose();rt=new THREE.WebGLRenderTarget(w,h,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,stencilBuffer:false});U.tRef.value=rt.texture;U.uPx.value.set(1/w,1/h);}
+  // what the street mirrors: walls, signs, lamps, glows, cars, trains and your UFO (never the ground itself, trees, people or the rain)
+  function shows(o,T){const k=o.userData.refl;if(k!==undefined){if(k>T)return false;if(k===2&&!o.isInstancedMesh){const p=o.position,dx=p.x-camera.position.x,dz=p.z-camera.position.z;return dx*dx+dz*dz<26000;}return true;}
+    if(o.isInstancedMesh)return false;if(o.isSprite||o.isPoints)return T>1;return !!(o.isMesh&&o.userData.keep&&o.position.y>6&&o.material.isMeshBasicMaterial);}
+  function mirror(T){const cam=camera;cam.updateMatrixWorld();vcam.position.set(cam.position.x,2*PL-cam.position.y,cam.position.z);
+    cam.getWorldDirection(va);vb.copy(vcam.position);vb.x+=va.x;vb.y-=va.y;vb.z+=va.z;vcam.up.set(0,1,0).applyQuaternion(cam.quaternion).reflect(nrm);vcam.lookAt(vb);
+    vcam.near=cam.near;vcam.far=cam.far;vcam.updateMatrixWorld();vcam.projectionMatrix.copy(cam.projectionMatrix);
+    U.uM.value.copy(bias).multiply(vcam.projectionMatrix).multiply(vcam.matrixWorldInverse);
+    // cut away anything below the street (oblique near plane, same as three.js' own Reflector)
+    pl.setFromNormalAndCoplanarPoint(nrm,va.set(0,PL,0)).applyMatrix4(vcam.matrixWorldInverse);cp.set(pl.normal.x,pl.normal.y,pl.normal.z,pl.constant);
+    const P=vcam.projectionMatrix,e=P.elements;q4.x=(Math.sign(cp.x)+e[8])/e[0];q4.y=(Math.sign(cp.y)+e[9])/e[5];q4.z=-1;q4.w=(1+e[10])/e[14];cp.multiplyScalar(2/cp.dot(q4));e[2]=cp.x;e[6]=cp.y;e[10]=cp.z+1;e[14]=cp.w;
+    saved.length=0;const ok=new Set([G,ufo,beam,core]);
+    for(const o of scene.children)if(!o.isLight&&!ok.has(o)&&o.visible){saved.push(o);o.visible=false;}
+    for(const o of G.children)if(o.visible&&!shows(o,T)){saved.push(o);o.visible=false;}
+    const ac=renderer.autoClear,b0=beamMat.uniforms.op.value,b1=coreMat.uniforms.op.value;renderer.autoClear=true;beamMat.uniforms.op.value=b0*0.55;coreMat.uniforms.op.value=b1*0.25; // the mirrored beam is dimmer than the real one, so the street doesn't burn out to white
+    try{renderer.setRenderTarget(rt);renderer.render(scene,vcam);}finally{beamMat.uniforms.op.value=b0;coreMat.uniforms.op.value=b1;renderer.setRenderTarget(null);renderer.autoClear=ac;for(const o of saved)o.visible=true;}}
+  // ---- rain, mist, light cones, sky ----
+  let rain=null,mist=null,cones=null,halo=null,streak=null,dome=null,ustreak=null;const N2=[0,2600,1100,650];
+  const smat=o=>new THREE.ShaderMaterial(Object.assign({transparent:true,depthWrite:false,fog:false},o,{uniforms:Object.assign({},U,o.uniforms||{})}));
+  function quadInst(n,fn){const g=new THREE.InstancedBufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([-1,0,0,1,0,0,1,1,0,-1,1,0],3));g.setIndex([0,1,2,0,2,3]);const a=new Float32Array(n*4);for(let i=0;i<n;i++)a.set(fn(i),i*4);g.setAttribute('sd',new THREE.InstancedBufferAttribute(a,4));g.instanceCount=n;return g;}
+  const add=(g,m,ro)=>{const o=new THREE.Mesh(g,m);o.frustumCulled=false;o.userData.keep=o.userData.noCull=o.userData.noCast=true;o.userData.refl=9;o.renderOrder=ro||0;root.add(o);return o;};
+  function build(lamps,vents,signs){G=root;
+    rain=add(quadInst(2600,()=>[Math.random(),Math.random(),Math.random(),Math.random()]),smat({side:THREE.DoubleSide,
+      vertexShader:`attribute vec4 sd;uniform float uT;uniform vec3 uCam,uVel,uBeamP;uniform vec4 uBeam;varying float vA;varying vec3 vC;varying vec2 vQ;
+void main(){vec3 B=vec3(92.0,56.0,92.0);float sp=62.0+26.0*sd.w;vec3 fall=vec3(7.0,-sp,3.0);vec3 p=sd.xyz*B+vec3(fall.x*uT,-mod(sp*uT,B.y),fall.z*uT);p=mod(p-uCam,B)-B*0.5+uCam;
+vec3 dir=normalize(fall-uVel*0.55);vec3 ey=p-cameraPosition;float d=length(ey);vec3 sd2=normalize(cross(dir,ey));float w=max(0.016,d*0.0009);
+vec3 q=p+dir*(position.y-0.5)*(1.5+1.3*sd.w)+sd2*position.x*w;vQ=vec2(position.x,position.y);
+vA=(0.20+0.26*sd.w)*smoothstep(2.0,7.0,d)*(1.0-smoothstep(30.0,46.0,d))*step(0.0,p.y);vC=vec3(0.62,0.70,0.84);
+float h=uBeamP.y-p.y;if(uBeam.z>0.01&&h>0.0&&h<uBeam.y){float r=length(p.xz-uBeamP.xz),R=uBeam.x*h/uBeam.y;float k=uBeam.z*(1.0-smoothstep(R*0.8,R*1.1,r));vC=mix(vC,vec3(0.65,1.0,1.0),k);vA+=k*0.55;}
+gl_Position=projectionMatrix*viewMatrix*vec4(q,1.0);}`,
+      fragmentShader:'uniform float uFade;varying float vA;varying vec3 vC;varying vec2 vQ;void main(){float a=vA*uFade*(1.0-vQ.x*vQ.x)*smoothstep(0.0,0.35,vQ.y)*smoothstep(1.0,0.8,vQ.y);if(a<0.004)discard;gl_FragColor=vec4(vC,a);}'}),4);
+    // mist: big soft puffs drifting at street level round the camera, plus steam rising from the manholes
+    const puff=g1(64,64,g=>{for(let i=0;i<16;i++){const x=rand(18,46),y=rand(20,46),r=rand(8,18),gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,'rgba(255,255,255,.34)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);}});
+    const NV=vents.length*4,ND=44;const vg=quadInst(ND+NV,i=>i<ND?[Math.random(),Math.random(),Math.random(),-1]:(v=>[v.x,v.z,((i-ND)%4)/4+v.x*0.13%0.25,Math.random()])(vents[((i-ND)/4)|0]));
+    mist=add(vg,smat({side:THREE.DoubleSide,uniforms:{tP:{value:puff}},
+      vertexShader:`attribute vec4 sd;uniform float uT;uniform vec3 uCam,uBeamP;uniform vec4 uBeam;varying float vA;varying vec2 vUv;varying vec3 vC;
+void main(){vUv=vec2(position.x*0.5+0.5,position.y);vec3 p;float s;float yy;vC=vec3(0.44,0.44,0.52);
+if(sd.w<0.0){vec2 B=vec2(300.0);vec2 h=mod(sd.xy*B+vec2(uT*2.2,uT*1.1)-uCam.xz,B)-B*0.5+uCam.xz;s=26.0+26.0*sd.z;p=vec3(h.x,-3.0+5.0*sd.z,h.y);yy=0.42;float d=length(p-cameraPosition);vA=0.24*smoothstep(24.0,60.0,d)*(1.0-smoothstep(110.0,148.0,d));}
+else{float ph=fract(uT*0.16+sd.z);s=1.4+ph*6.5;p=vec3(sd.x+ph*ph*4.0,ph*9.0,sd.y+ph*ph*1.8);yy=1.0;float d=length(p-cameraPosition);vA=0.55*sin(ph*3.1416)*(1.0-ph*0.5)*smoothstep(4.0,14.0,d)*(1.0-smoothstep(150.0,210.0,d));vC=vec3(0.62,0.58,0.56);}
+float bd=length(p.xz-uBeamP.xz);vC=mix(vC,vec3(0.45,0.95,1.0),uBeam.z*0.6*(1.0-smoothstep(uBeam.x,uBeam.x*2.5+4.0,bd)));
+vec3 rt=normalize(vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]));vec3 q=p+rt*position.x*s+vec3(0.0,1.0,0.0)*position.y*s*2.0*yy;if(vA<0.003)q=vec3(0.0,-9999.0,0.0);gl_Position=projectionMatrix*viewMatrix*vec4(q,1.0);}`,
+      fragmentShader:'uniform float uFade;uniform sampler2D tP;varying float vA;varying vec2 vUv;varying vec3 vC;void main(){float a=texture2D(tP,vUv).a*vA*uFade*smoothstep(0.0,0.25,vUv.y);gl_FragColor=vec4(vC,a);}'}),3);
+    // cones of light under every street lamp
+    const LH=5.2,la=[];lamps.forEach(l=>la.push(l.x,l.z,Math.random(),0));const lpA=()=>new THREE.InstancedBufferAttribute(new Float32Array(la),4);
+    const cg0=new THREE.ConeGeometry(3.6,LH,14,1,true);cg0.translate(0,LH/2,0);const cg=new THREE.InstancedBufferGeometry();cg.setIndex(cg0.index);cg.setAttribute('position',cg0.attributes.position);cg.setAttribute('normal',cg0.attributes.normal);cg.setAttribute('sd',lpA());cg.instanceCount=lamps.length;
+    cones=add(cg,smat({blending:THREE.AdditiveBlending,side:THREE.DoubleSide,
+      vertexShader:`attribute vec4 sd;varying float vA,vH;varying vec3 vN,vE;void main(){vec3 p=position+vec3(sd.x,0.0,sd.y);float d=length(p-cameraPosition);vA=smoothstep(3.0,12.0,d)*(1.0-smoothstep(170.0,280.0,d));vH=position.y/5.2;vN=normal;vE=normalize(cameraPosition-p);if(vA<0.004)p.y=-9999.0;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.0);}`,
+      fragmentShader:'uniform float uFade;varying float vA,vH;varying vec3 vN,vE;void main(){float e=abs(dot(normalize(vN),normalize(vE)));float a=vA*uFade*e*e*(0.05+0.36*vH*vH);gl_FragColor=vec4(vec3(1.0,0.72,0.40)*a,1.0);}'}),2);
+    // soft halos where the lamps and the big signs light up the wet air
+    {const P=[],C=[],S=[];lamps.forEach(l=>{P.push(l.x,LH,l.z);C.push(0.20,0.135,0.07);S.push(8);});signs.forEach(s=>{const c=new THREE.Color(s.c);P.push(s.x,s.y,s.z);C.push(c.r*0.26,c.g*0.26,c.b*0.26);S.push(s.w*1.9);});
+      const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));g.setAttribute('sz',new THREE.Float32BufferAttribute(S,1));
+      halo=new THREE.Points(g,smat({blending:THREE.AdditiveBlending,uniforms:{tP:{value:GLOW},uSc:{value:500}},
+        vertexShader:'attribute float sz;attribute vec3 color;uniform float uSc;varying vec3 vC;void main(){vec4 m=viewMatrix*vec4(position,1.0);float d=-m.z;vC=color*smoothstep(sz*0.4,sz*1.6,d)*(1.0-smoothstep(260.0,520.0,d));gl_PointSize=min(sz*uSc/max(d,1.0),420.0);gl_Position=projectionMatrix*m;}',
+        fragmentShader:'uniform float uFade;uniform sampler2D tP;varying vec3 vC;void main(){gl_FragColor=vec4(vC*texture2D(tP,gl_PointCoord).a*uFade,1.0);}'}));
+      halo.frustumCulled=false;halo.userData.keep=halo.userData.noCull=true;halo.userData.refl=9;halo.renderOrder=2;root.add(halo);}
+    // painted light streaks: stand in for the mirror when it is off (one long soft smear on the street under each lamp, always pointing at you)
+    {const g=new THREE.InstancedBufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));g.setIndex([0,1,2,0,2,3]);g.setAttribute('sd',lpA());g.instanceCount=lamps.length;
+      const vs=(uf)=>`${uf?'':'attribute vec4 sd;'}uniform vec3 uBeamP;varying vec2 vQ;varying float vA;void main(){vQ=position.xy;vec2 L=${uf?'uBeamP.xz':'sd.xy'};float LH=${uf?'max(uBeamP.y*0.5,3.0)':'5.2'};vec2 e=cameraPosition.xz-L;float d=length(e);vec2 u=e/max(d,0.01);float m=d*LH/(LH+max(cameraPosition.y,0.5));float hl=clamp(d*0.16,2.0,26.0);
+vec2 c=L+u*m+u*position.y*hl+vec2(-u.y,u.x)*position.x*${uf?'5.0':'(0.9+d*0.006)'};vA=${uf?'1.0':'smoothstep(6.0,20.0,d)*(1.0-smoothstep(220.0,340.0,d))'};gl_Position=projectionMatrix*viewMatrix*vec4(c.x,${uf?'0.15':'0.14'},c.y,1.0);if(vA<0.004)gl_Position=vec4(2.0,2.0,2.0,1.0);}`;
+      const fs=(c,o)=>`uniform float uFade,uRef;uniform vec4 uBeam;varying vec2 vQ;varying float vA;void main(){float a=(1.0-vQ.x*vQ.x)*(1.0-vQ.y*vQ.y);gl_FragColor=vec4(${c}*a*a*vA*uFade*(1.0-uRef)*${o},1.0);}`;
+      streak=add(g,smat({blending:THREE.AdditiveBlending,vertexShader:vs(false),fragmentShader:fs('vec3(1.0,0.70,0.36)','0.95')}),1);
+      ustreak=add(new THREE.PlaneGeometry(2,2),smat({blending:THREE.AdditiveBlending,side:THREE.DoubleSide,vertexShader:vs(true),fragmentShader:fs('vec3(0.35,0.95,1.0)','(0.12+0.5*uBeam.z)')}),1);}
+    // overcast sky: low clouds lit from below by the city; it covers the stars and the sunset only while you are under the clouds
+    dome=add(new THREE.SphereGeometry(1500,32,20),smat({side:THREE.BackSide,uniforms:{tN:{value:pudT},uOp:{value:1}},
+      vertexShader:'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+      fragmentShader:`uniform float uT,uOp;uniform vec3 uFogC;uniform sampler2D tN;varying vec3 vD;void main(){vec3 d=normalize(vD);float h=max(d.y,0.0);vec2 p=d.xz/(h+0.22);
+float n=texture2D(tN,p*0.10+uT*0.0012).r*0.6+texture2D(tN,p*0.23-uT*0.0008).b*0.4;vec3 c=mix(vec3(0.050,0.056,0.088),vec3(0.215,0.170,0.190),smoothstep(0.32,0.72,n)*(1.0-h*0.55));gl_FragColor=vec4(mix(uFogC,c,smoothstep(0.015,0.16,d.y)),uOp);}`}),-0.5);}
+  const cam0=new V3();let domeWas=false;
+  function tick(t,dt){if(!G)return;const T=tier(),c=camera.position;U.uT.value=t%600;U.uCam.value.copy(c);
+    if(dt>0.001){va.copy(c).sub(cam0).divideScalar(dt);if(va.length()>160)va.set(0,0,0);U.uVel.value.lerp(va,0.15);}cam0.copy(c);
+    U.uFogC.value.copy(scene.fog.color);const f=clamp((CLOUD_Y-14-c.y)/34,0,1);U.uFade.value=f;U.uTaps.value=T;
+    const on=beam.visible&&!onFoot;U.uBeam.value.set(beam.scale.x,beam.scale.y,on?beamMat.uniforms.op.value:0,0);U.uBeamP.value.copy(onFoot?ufo.position:beam.position);
+    shadow.material.opacity*=1-0.6*f; // on a wet street your own mirror image shows instead of a dark shadow
+    rain.visible=mist.visible=cones.visible=f>0;halo.visible=f>0&&T>0;halo.material.uniforms.uSc.value=renderer.domElement.height/(2*Math.tan(camera.fov*PI/360));
+    rain.geometry.instanceCount=T>1?2600:T?1100:700;mist.geometry.instanceCount=T>1?mist.geometry.attributes.sd.count:T?44+Math.min(60,mist.geometry.attributes.sd.count-44):14;
+    // cloud cover over the shared sky (setTown puts the stars, moon and sunset back in every other world)
+    const op=clamp((CLOUD_Y+6-c.y)/14,0,1);dome.visible=op>0;dome.material.uniforms.uOp.value=op;dome.position.copy(c);const cov=op>0.98;if(cov!==domeWas||cov)sky.children.forEach(o=>{if(o.isSprite||o.isPoints)o.visible=!cov;});domeWas=cov;
+    // decide if the mirror is worth drawing: near the streets only
+    const want=T>0&&c.y<120?clamp((120-c.y)/40,0,1):0;U.uRef.value=mirrorOn?want:0;mirrorOn=want>0;streak.visible=ustreak.visible=f>0&&U.uRef.value<0.99;ustreak.visible=ustreak.visible&&!onFoot&&pos.y<90;
+    if(T===1&&frame%2&&rt&&skip++<2)return;skip=0;if(mirrorOn)api.due=T;}
+  // called by the game loop just before the picture is drawn, once the camera has its final place for this frame
+  function draw(){const T=api.due;api.due=0;if(!T||mode!=='ground'||curTown!=='city'||!G.visible)return;try{size(T);mirror(T);}catch(e){drop=9;}}
+  const api={U,wet,build,tick,draw,tier,due:0,slower(){if(curTown!=='city'||mode!=='ground'||tier()<1)return false;drop++;return true;}};return api;})();
 beginTown('city');
 (function(){const planetAnim={push:o=>cityAnim.push(o.f)}; // New York is the home world, so its animations run on the city tick
   const D=NYC_MAP,hash=(x,z)=>{const s=Math.sin(x*12.9898+z*78.233)*43758.5453;return s-Math.floor(s);};
@@ -4621,10 +4741,10 @@ beginTown('city');
   flatPlane(5200,5200,0x1c1d24,0,0,0);
   // streets and avenues
   {const segs=[];D.road.forEach(r=>{const w=r[0]*0.45*1.5;for(let i=1;i+3<r.length;i+=2){const dx=r[i+2]-r[i],dz=r[i+3]-r[i+1];segs.push({x:(r[i]+r[i+2])/2,z:(r[i+1]+r[i+3])/2,l:Math.hypot(dx,dz),a:Math.atan2(dz,dx),w,c:r[0]>=8?0x50536a:0x414456});}});
-    inst(new THREE.BoxGeometry(1,1,1),new THREE.MeshBasicMaterial({color:0xffffff,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}),segs,it=>compose(it.x,0.05,it.z,it.l+it.w*0.5,0.06,it.w,0,-it.a,0));}
+    inst(new THREE.BoxGeometry(1,1,1),NYR.wet(new THREE.MeshBasicMaterial({color:0xffffff,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}),1),segs,it=>compose(it.x,0.05,it.z,it.l+it.w*0.5,0.06,it.w,0,-it.a,0));}
   // buildings: real footprints (and real setbacks where mapped) pushed up to their real heights, with lit windows
   const [wm,we]=NYG.windows(),P=[],U=[],C=[],BI=[],RP=[],RC=[],col=new THREE.Color(),glass=[0x2a3446,0x323c52,0x253042,0x3a4258,0x2d3a4e,0x40465a,0x4a4e5c],brick=[0x5a3a30,0x6a4638,0x4a3430,0x70503c,0x58504a,0x665a50];
-  const TALL=[],LOW=[],EDG=[],TS=D.sp.times;
+  const TALL=[],LOW=[],EDG=[],TS=D.sp.times;let LAMPS=[];const GLO=[];
   D.bld.forEach(b=>{const h=b[0],n=(b.length-1)/2,pt=i=>[b[1+2*(i%n)],b[2+2*(i%n)]],hx=hash(b[1],b[2]);
     col.setHex(h>22?glass[Math.floor(hx*glass.length)]:brick[Math.floor(hx*brick.length)]);const r0=col.r,g0=col.g,b0=col.b;
     let u=0,cx=0,cz=0,ar=0,x0=1e9,x1=-1e9,z0=1e9,z1=-1e9,bx=0,bz=0;for(let i=0;i<n;i++){bx+=b[1+2*i]/n;bz+=b[2+2*i]/n;}
@@ -4640,7 +4760,7 @@ beginTown('city');
         xs.sort((p,q)=>p-q);for(let k=0;k+1<xs.length;k+=2)if(xs[k+1]-xs[k]>2.4)colliders.push({x0:xs[k]+0.6,x1:xs[k+1]-0.6,z0:zz-st/2,z1:zz+st/2,h,y0:0});}}
     if(h>42)TALL.push({x:cx,z:cz,h,ar});else if(h>6&&h<40&&ar>300)LOW.push({x:cx,z:cz,h});});
   const mk=(pos,colr,uv,bi)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(colr,3));if(uv)g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));if(bi)g.setAttribute('bInfo',new THREE.Float32BufferAttribute(bi,2));g.computeVertexNormals();return g;};
-  const walls=new THREE.Mesh(mk(P,C,U,BI),NYG.walls(new THREE.MeshLambertMaterial({map:wm,emissiveMap:we,emissive:0xffffff,vertexColors:true,side:THREE.DoubleSide})));walls.userData.keep=true;root.add(walls);
+  const walls=new THREE.Mesh(mk(P,C,U,BI),NYG.walls(new THREE.MeshLambertMaterial({map:wm,emissiveMap:we,emissive:0xffffff,vertexColors:true,side:THREE.DoubleSide})));walls.userData.keep=true;walls.userData.refl=1;root.add(walls);
   const roofs=new THREE.Mesh(mk(RP,RC),NYG.roofs(new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide,emissive:0x0a0a12})));roofs.userData.keep=true;root.add(roofs);
   // parks and water
   const flat=(list,color,y,mat)=>{const pos=[],uv=[],nr=[];list.forEach(w=>{const cont=[];for(let i=0;i<w.length;i+=2)cont.push(new THREE.Vector2(w[i],w[i+1]));let tr=[];try{tr=THREE.ShapeUtils.triangulateShape(cont,[]);}catch(e){}
@@ -4676,9 +4796,9 @@ beginTown('city');
     cityAnim.push(t=>{const k=(t*0.8)%1;pm.opacity=k<0.18?1:0.12;NYG.tick(t);});}
   // 💡 street lamps: warm dots along every street so the grid reads at night
   {const lamps=[];D.road.forEach(r=>{const w=r[0]*0.45*0.8;let acc=hash(r[1],r[2])*30;for(let i=1;i+3<r.length;i+=2){const dx=r[i+2]-r[i],dz=r[i+3]-r[i+1],l=Math.hypot(dx,dz);if(l<1)continue;while(acc<l){const t=acc/l,sd=(lamps.length%2?1:-1)*w;lamps.push({x:r[i]+dx*t-dz/l*sd,z:r[i+1]+dz*t+dx/l*sd});acc+=34;}acc-=l;}});
-    const lm=inst(new THREE.BoxGeometry(0.9,0.5,0.9),new THREE.MeshBasicMaterial({color:0xffd9a0}),lamps,q=>compose(q.x,5.2,q.z,1,1,1,0,0,0));lm.userData.keep=true;
+    const lm=inst(new THREE.BoxGeometry(0.9,0.5,0.9),new THREE.MeshBasicMaterial({color:0xffd9a0}),lamps,q=>compose(q.x,5.2,q.z,1,1,1,0,0,0));lm.userData.keep=true;lm.userData.refl=1;LAMPS=lamps;
     const pool=texCanvas(64,64,g=>{const gr=g.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(0.45,'rgba(255,255,255,.45)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);});
-    inst(new THREE.PlaneGeometry(16,16),new THREE.MeshBasicMaterial({map:pool,color:0x7a5a2e,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-6}),lamps,q=>compose(q.x,0.12,q.z,1,1,1,-PI/2,0,0)).userData.keep=true;} // soft sodium-orange light pools: the streets glow at night
+    inst(new THREE.PlaneGeometry(16,16),new THREE.MeshBasicMaterial({map:pool,color:0x3e2d17,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-6}),lamps,q=>compose(q.x,0.12,q.z,1,1,1,-PI/2,0,0)).userData.keep=true;} // soft sodium-orange light pools: the streets glow at night
   // 🏙️ rooftop water towers, roof machinery and dishes, subway entrances, bus shelters and two tower cranes (Midnight City kit)
   {const tow=[],plant=[],dish=[],crane=[],sub=[],bus=[];
     const free=(x,z,r)=>!colliders.some(c=>x>c.x0-r&&x<c.x1+r&&z>c.z0-r&&z<c.z1+r&&c.y0<1)&&!inWater(x,z)&&!inP(x,z,D.cpark);
@@ -4704,7 +4824,7 @@ beginTown('city');
     const used=[],screens=[];EDG.sort((a,b)=>a.dc-b.dc);let k=0;
     for(const e of EDG){if(k>=18)break;if(used.some(u=>Math.hypot(u.mx-e.mx,u.mz-e.mz)<22))continue;used.push(e);
       let nx=-e.dz,nz=e.dx;if(nx*(TS[0]-e.mx)+nz*(TS[1]-e.mz)<0){nx=-nx;nz=-nz;}const ry=Math.atan2(nx,nz),w=Math.min(e.len*0.96,38),hh=w*0.42,y=9+hh/2+(k%2)*3,px=e.mx+nx*1.1,pz=e.mz+nz*1.1;
-      const m=sign(names[k%names.length],cols[k%cols.length],w,hh,px,y,pz,ry);m.userData.keep=true;m.material.side=THREE.FrontSide;
+      const m=sign(names[k%names.length],cols[k%cols.length],w,hh,px,y,pz,ry);m.userData.keep=true;m.material.side=THREE.FrontSide;GLO.push({x:px+nx*2,y:y+hh*0.6,z:pz+nz*2,w,c:cols[k%cols.length]});
       if(e.h>y+hh*2+6){const sc=new THREE.Mesh(new THREE.PlaneGeometry(w,hh*1.3),new THREE.MeshBasicMaterial({color:0xffffff}));sc.position.set(px,y+hh*1.2+1.5,pz);sc.rotation.y=ry;sc.userData.keep=true;root.add(sc);screens.push({m:sc,ph:k*1.3});
         if(e.h>y+hh*3.6+8){const m2=sign(names[(k+7)%names.length],cols[(k+3)%cols.length],w,hh,px,y+hh*2.4+3,pz,ry);m2.userData.keep=true;m2.material.side=THREE.FrontSide;}}
       k++;}
@@ -4725,7 +4845,7 @@ beginTown('city');
     const cars=[],RAC=[],o={x:0,z:0,a:0},cab=lam(0xffc820,0x3a2a00);
     const at=(c,d)=>{let i=1;while(i<c.len.length-1&&c.len[i]<d)i++;const a=c.p[i-1],b=c.p[i],t=(d-c.len[i-1])/Math.max(0.001,c.len[i]-c.len[i-1]);o.x=a[0]+(b[0]-a[0])*t;o.z=a[1]+(b[1]-a[1])*t;o.a=Math.atan2(b[1]-a[1],b[0]-a[0]);};
     if(chains.length)for(let i=0;i<46;i++){const c=chains[i%chains.length],g=makeCar();if(!g.userData.police){if(i%5<3){g.children[0].material=cab;g.userData.emoji='🚕';g.userData.pts=70;}else g.userData.emoji='🚗';}
-      const C={c,d:rand(0,c.L),dir:i%2?1:-1,sp:rand(12,20)};const T={type:'critter',mesh:g,still:true,spawn:T=>{C.d=rand(0,c.L);T.mesh.visible=true;T.state='ground';resetRot(T.mesh);}};T.state='ground';g.userData.T=T;targets.push(T);C.T=T;cars.push(C);}
+      const C={c,d:rand(0,c.L),dir:i%2?1:-1,sp:rand(12,20)};const T={type:'critter',mesh:g,still:true,spawn:T=>{C.d=rand(0,c.L);T.mesh.visible=true;T.state='ground';resetRot(T.mesh);}};T.state='ground';g.userData.T=T;g.userData.refl=2;targets.push(T);C.T=T;cars.push(C);}
     // 🏎️ street racers tearing up and down the three longest avenues, police in pursuit — moved over from Neon City
     for(let i=0;i<3&&i<chains.length;i++){const c=chains[i],g=new THREE.Group();box(g,4.2,1,2,pick([0xff3fd2,0x3de1ff,0xffd84a]),0,0.9,0);
       const glow=glowSprite(pick([0xff3fd2,0x3de1ff,0x7dffb0]),0,0,0,9,0.9);g.add(glow);glow.position.y=0.3;g.userData.emoji='🏎️';g.userData.pts=150;g.userData.heat=1.2;root.add(g);useModel('car',g);
@@ -4881,7 +5001,7 @@ beginTown('city');
     // two bullet trains running the loop (front car + 3 coaches + rear car); the cars get their 3D models once those load
     for(let n=0;n<2;n++){const cars=[];
       for(let k=0;k<5;k++){const g=new THREE.Group();box(g,k===0||k===4?13:11,3,3.2,0xe8eef6,0,1.6,0);box(g,9,0.9,3.3,basic(0x1a3a6a),0,2,0);root.add(g);cars.push(g);TRAIN_CARS.push({g,k});}
-      trains.push({cars,d:n*L/2,wait:0,lastSt:-1});}
+      trains.push({cars,d:n*L/2,wait:0,lastSt:-1});cars.forEach(g=>{g.userData.refl=2;});}
     TRAIN_CARS.forEach(c=>useModel(c.k===0||c.k===4?'trainF':'trainM',c.g));}
   // 🦊 foxes and 🚜 park tractors in Central Park, 🤖 robots in the small parks (so the old Neon City missions still work)
   for(let i=0;i<10;i++){const T={type:'critter',mesh:useAnim('fox',makeFox(),'city'),spawn:spawnCow,fl:fields,rad:30};T.mesh.userData.T=T;T.spawn(T);targets.push(T);}
@@ -4904,8 +5024,11 @@ beginTown('city');
   window.__nyc={TALL,LOW,meadow,EDG};
   for(let i=0;i<14;i++){const T={type:'cow',mesh:makeCow(),spawn:spawnCow,fl:fields,rad:30};T.spawn(T);targets.push(T);}
   for(let i=0;i<40;i++){const T={type:'critter',mesh:useAnim('person',makeHuman(false),'city'),spawn:spawnCow,fl:[{x:TS[0],z:TS[1],rad:12},{x:TS[0]+12,z:TS[1]-24,rad:10},{x:TS[0]-12,z:TS[1]+24,rad:10},{x:D.sp.bryant[0],z:D.sp.bryant[1]},{x:283,z:-276,rad:12},{x:-236,z:403,rad:8},{x:3.5,z:-499,rad:10},{x:138,z:354,rad:8}],rad:22};T.spawn(T);targets.push(T);}
+  // 🌧️ rain, mist, steam vents along the avenues, lamp cones and the overcast sky
+  {const vents=[];D.road.forEach(r=>{if(r[0]<8||vents.length>=60)return;const i=1+2*Math.floor((r.length-1)/4),x=r[i],z=r[i+1];if(!inP(x,z,D.cpark)&&!inWater(x,z)&&!vents.some(v=>Math.hypot(v.x-x,v.z-z)<70))vents.push({x:x+2,z:z+1});});
+    NYR.build(LAMPS,vents,GLO);cityAnim.push((t,dt)=>NYR.tick(t,dt));}
 })();
-endTown('city',[300,1700]);Object.assign(towns.city,{solidWalk:true,fogC:new THREE.Color(0x141a30),skyTint:0x3a4a8a,label:'🗽 NEW YORK',bloom:0.5,grade:{exp:1.04,sat:1.14,con:0.22,warm:-0.02,vig:0.42}});
+endTown('city',[170,1250]);Object.assign(towns.city,{solidWalk:true,fogC:new THREE.Color(0x1a2036),skyTint:0x3a4a8a,label:'🗽 NEW YORK',bloom:0.5,grade:{exp:1.04,sat:1.14,con:0.22,warm:-0.02,vig:0.42}});
 
 // 🔴 MARS
 beginTown('mars');
@@ -6294,7 +6417,8 @@ function realize(n,o){const T=towns[n];if(!T)return;const r0=root,c0=colliders;r
   Object.assign(towns.seas,{look:{daySky:[0x2f78d0,0xfff6e0],hemi:[0xc8e0ff,0x4a6a7a,0.6],sun:[0xfff6e8,1.1],dir:[0.5,0.62,-0.6],grade:{sat:1.0,con:0.3,warm:0.02,vig:0.3}},fogC:new THREE.Color(0xb8d4e8),bloom:0.2});
   towns.seas.group.children.forEach(m=>{if(m.isMesh&&m.geometry.type==='PlaneGeometry'&&m.geometry.parameters.width===4000&&m.material.isMeshPhongMaterial){m.material.color.setHex(0x5a7c94);m.material.emissive.setHex(0x02121e);m.material.specular.setHex(0xa8c4d4);m.material.shininess=70;m.receiveShadow=true;}});
   const NIGHT={hemi:[0x9c94ff,0x2a2238,0.85],sun:[0xff9a7a,0.75],dir:[-0.6,0.21,-0.75],rim:0.35,noShadow:true};
-  realize('city',{plane:5200,size:2200,base:'asphalt',l:['asphalt','gravel','dirt','grass'],b1:10,b3:12,b4:8,padA:0.25,tile:6,tint:0xb8bcc8,look:Object.assign({grade:{sat:1.05,con:0.26,warm:-0.01,vig:0.4}},NIGHT)});
+  realize('city',{plane:5200,size:2200,base:'asphalt',l:['asphalt','gravel','dirt','grass'],b1:10,b3:12,b4:8,padA:0.25,tile:6,tint:0xb8bcc8,after:T=>T.group.children.forEach(m=>{if(m.isMesh&&m.geometry.type==='PlaneGeometry'&&m.geometry.parameters.width===5200)NYR.wet(m.material,0.75);}), // wet pavement
+    look:Object.assign({},NIGHT,{sun:[0xa8a4c8,0.42],grade:{sat:1.08,con:0.3,warm:-0.02,vig:0.42}})}); // rain clouds: no sunset light
   // batch 3: alien planets keep their skies but get textured ground, shadows and grading
   realize('lava',{base:'basalt',l:['greyrock','gravel','basalt','dirt'],patches:[0x3a2420],b1:30,b3:20,b4:10,padA:0.3,tint:0xd8c8c8,
     look:{hemi:[0xff9070,0x301010,0.55],sun:[0xffb080,0.95],dir:[0.4,0.5,-0.6],grade:{sat:1.05,con:0.3,warm:0.04,vig:0.42}}});
@@ -9267,7 +9391,7 @@ function loop(now){
   // auto quality: drop bloom if the phone struggles
   if(GFX==='auto'&&state==='play'&&!document.hidden){perfT+=rawDt;if(perfT>2){perfSum+=rawDt;perfN++;if(perfN>=90){const avg=perfSum/perfN;
     if(avg>1/40){ // slower than ~40 fps: lower the quality one step
-      if(PR>1.25){PR=1.2;resize();}else if(composer){composer=null;}else if(PR>1){PR=1;resize();}}
+      if(PR>1.25){PR=1.2;resize();}else if(NYR.slower()){}else if(composer){composer=null;}else if(PR>1){PR=1;resize();}}
     perfN=0;perfSum=0;}}}
 
   let ix=joy.x,iy=joy.y;
@@ -9499,6 +9623,7 @@ function loop(now){
   if(AC&&hum){hum.frequency.setTargetAtTime(50+Math.abs(speed)*0.9,AC.currentTime,0.1);beamGain.gain.setTargetAtTime(beamActive?0.05:0,AC.currentTime,0.05);}
 
   if(state!=='menu'){hud();if(frame%2===0)drawRadar(t);}
+  if(curTown==='city'&&mode==='ground')NYR.draw();
   if(composer)composer.render();else renderer.render(scene,camera);
   if(wcF<41&&state==='play'&&mode==='ground'&&curTown==='city'&&++wcF===40){window.__wc=whiteFrame();if(window.__wc&&composer){composer=null;bloom=null;window.__bloomOff=1;try{localStorage.setItem('ufoNoBloom','1');}catch(e){}}} // safety net: some phones draw the glow effect as a blank white screen; if the night city comes out all white, switch the effect off
 }
